@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
 <title>Apple Price List</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
@@ -1549,6 +1550,56 @@
   @media (max-width: 640px) {
     .resale-fab { bottom: 80px !important; }
   }
+
+  /* ── LAPTOP TAB: better layout for iOS + Windows ── */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { -webkit-tap-highlight-color: transparent; }
+  button, .chip { touch-action: manipulation; }
+  button:focus-visible, .chip:focus-visible, input:focus-visible { outline: 2px solid #14b8a6; outline-offset: 2px; }
+  .main { padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+
+  .lp-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .lp-toolbar .laptop-search-row { flex: 1; max-width: 520px; }
+  .lp-toolbar .laptop-search-row > div { max-width: none !important; }
+  .lp-toolbar .laptop-view-toggle { margin-left: auto; }
+  .lp-toolbar input { height: 40px; }
+  .laptop-view-btn { padding: 9px 14px; min-height: 40px; }
+  .lp-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-bottom: 8px; }
+  .lp-filters .laptop-filter-row { margin-bottom: 0; }
+  .lp-filters .chip { min-height: 32px; }
+  .lp-stock .chip.active { font-weight: 600; }
+  .lp-count { font-size: 12px; color: var(--text3); margin: 6px 2px 12px; }
+  .lp-count b { color: var(--text); }
+  .laptop-list-row { transition: box-shadow .15s, border-color .15s; }
+  .laptop-list-row:hover { border-color: rgba(20,184,166,0.55); box-shadow: 0 3px 14px rgba(20,184,166,0.10); }
+  .laptop-list-row .llr-model { overflow-wrap: anywhere; }
+
+  /* Windows: slimmer scrollbars */
+  @supports (scrollbar-width: thin) { * { scrollbar-width: thin; } }
+
+  @media (max-width: 640px) {
+    .main { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+    .lp-toolbar input, .laptop-search-row input { font-size: 16px !important; }   /* stops iOS zoom on focus */
+    .lp-filters { flex-direction: column; align-items: stretch; gap: 10px; }
+    .lp-filters .laptop-filter-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; scrollbar-width: none; }
+    .lp-filters .laptop-filter-row::-webkit-scrollbar { display: none; }
+    .lp-filters .chip, .lp-filters .laptop-filter-row span { flex-shrink: 0; white-space: nowrap; }
+    .lp-stock { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px 8px; }
+    .lp-stock .chip { flex: 1 0 auto; text-align: center; min-height: 36px; }
+    .laptop-grid { grid-template-columns: 1fr !important; }
+
+    /* list row → tidy 2-line card */
+    .laptop-list-row { display: grid !important; grid-template-columns: auto 1fr auto; grid-template-areas: "star main prices" "star stock actions"; column-gap: 10px; row-gap: 8px; align-items: center; padding: 12px; }
+    .laptop-list-row > .laptop-star-btn { grid-area: star; align-self: start; width: 36px; height: 36px; }
+    .laptop-list-row .llr-main { grid-area: main; min-width: 0 !important; }
+    .laptop-list-row .llr-prices { grid-area: prices; align-self: start; }
+    .laptop-list-row .llr-stock { grid-area: stock; justify-self: start; }
+    .laptop-list-row .llr-actions { grid-area: actions; justify-self: end; }
+    .laptop-list-row .llr-model { font-size: 14px; }
+    .laptop-list-row .llr-sell { font-size: 16px; }
+    .laptop-list-row .llr-actions button { min-height: 36px; min-width: 40px; }
+  }
+  @media (min-width: 1400px) { .main { max-width: 1320px; } }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/firebase-app-compat.min.js"></script>
@@ -1826,7 +1877,7 @@ let filterStorage = '';
 let filterMin = '';
 let filterMax = '';
 let filterModel = '';
-const APP_VERSION = '2026-12-10-1';   // ← bump this on every new release
+const APP_VERSION = '2026-12-10-2';   // ← bump this on every new release
 
 // ── AUTO UPDATE CHECK ───────────────────────────────────────────────────
 // Compares this running copy with the latest file on the server. If they differ,
@@ -1838,7 +1889,7 @@ const APP_VERSION = '2026-12-10-1';   // ← bump this on every new release
     if (shown) return; shown = true;
     const b = document.createElement('div');
     b.id = 'updateBanner';
-    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0A84FF;color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:center;font:600 14px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.25)';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0A84FF;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:12px;align-items:center;justify-content:center;font:600 14px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.25)';
     b.innerHTML = '<span>🔔 A new update is available. Please update.</span>' +
       '<button id="updateNowBtn" style="background:#fff;color:#0A84FF;border:0;border-radius:8px;padding:7px 16px;font-weight:700;cursor:pointer">Update</button>';
     document.body.appendChild(b);
@@ -2386,7 +2437,7 @@ function renderLaptopContent() {
   const q = (searchQuery || '').toLowerCase();
   const searchValEsc = (searchQuery || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   const laptopSearchBar = `
-    <div class="laptop-search-row" style="margin-bottom:14px">
+    <div class="laptop-search-row">
       <div style="position:relative;max-width:420px">
         <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:13px;pointer-events:none">🔍</span>
         <input type="text" id="laptopSearchInput" value="${searchValEsc}" placeholder="Search brand, model, spec, RAM, storage…"
@@ -2413,14 +2464,14 @@ function renderLaptopContent() {
   const readyCount = laptopData.filter(i => (parseInt(i.stock) || 0) > 0).length;
   const outCount = laptopData.length - readyCount;
   const stockFilterBar = `
-    <div class="laptop-filter-row" style="margin-left:auto">
+    <div class="laptop-filter-row lp-stock">
       <span style="font-size:12px;color:var(--text3);font-weight:600">Stock:</span>
       <button class="chip${laptopFilterStock === '' ? ' active' : ''}" onclick="setLaptopStockFilter('')">All</button>
       <button class="chip${laptopFilterStock === 'ready' ? ' active' : ''}" onclick="setLaptopStockFilter('ready')">✅ Ready Stock (${readyCount})</button>
       <button class="chip${laptopFilterStock === 'out' ? ' active' : ''}" onclick="setLaptopStockFilter('out')">⛔ 0 / Out (${outCount})</button>
     </div>`;
-  const filterBar = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-bottom:12px">` + (brands.length ? `
-    <div class="laptop-filter-row" style="margin-bottom:0">
+  const filterBar = `<div class="lp-filters">` + (brands.length ? `
+    <div class="laptop-filter-row lp-brand">
       <span style="font-size:12px;color:var(--text3);font-weight:600">Brand:</span>
       <button class="chip${laptopFilterBrand === '' ? ' active' : ''}" onclick="setLaptopBrandFilter('')">All</button>
       ${brands.map(b => `<button class="chip${laptopFilterBrand === b ? ' active' : ''}" onclick="setLaptopBrandFilter('${b.replace(/'/g,"\\'")}')">${b}</button>`).join('')}
@@ -2434,11 +2485,7 @@ function renderLaptopContent() {
 
   if (!items.length) {
     area.innerHTML = `
-      <div class="laptop-summary-row">
-        <span style="font-size:12px;color:var(--text3)">${laptopData.length} laptop${laptopData.length !== 1 ? 's' : ''} in stock &mdash; separate from Apple products &amp; resale</span>
-        ${viewToggle}
-      </div>
-      ${laptopSearchBar}
+      <div class="lp-toolbar">${laptopSearchBar}${viewToggle}</div>
       ${filterBar}
       <div class="laptop-empty">
         <div class="laptop-empty-icon">🔍</div>
@@ -2508,13 +2555,10 @@ function renderLaptopContent() {
   }).join('');
 
   area.innerHTML = `
-    <div class="laptop-summary-row">
-      <span style="font-size:12px;color:var(--text3)">${items.length} of ${laptopData.length} laptop${laptopData.length !== 1 ? 's' : ''} shown &mdash; separate from Apple products &amp; resale</span>
-      ${viewToggle}
-    </div>
-    ${laptopSearchBar}
+    <div class="lp-toolbar">${laptopSearchBar}${viewToggle}</div>
     ${filterBar}
-    ${laptopViewMode === 'list' ? `<div class="laptop-list">${listRows}</div>` : `<div class="grid">${gridCards}</div>`}
+    <div class="lp-count"><b>${items.length}</b> of ${laptopData.length} laptop${laptopData.length !== 1 ? 's' : ''} shown</div>
+    ${laptopViewMode === 'list' ? `<div class="laptop-list">${listRows}</div>` : `<div class="grid laptop-grid">${gridCards}</div>`}
   `;
   focusLaptopSearch();
 }
