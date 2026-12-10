@@ -1887,26 +1887,41 @@ let filterStorage = '';
 let filterMin = '';
 let filterMax = '';
 let filterModel = '';
-const APP_VERSION = '2026-12-10-2';   // ← bump this on every new release
+const APP_VERSION      = '2026-12-10-3';   // ← bump on every new release (build id)
+const APP_VERSION_NAME = 'v1.1';           // ← version name shown to users (change with every update)
 
-// ── AUTO UPDATE CHECK ───────────────────────────────────────────────────
-// Compares this running copy with the latest file on the server. If they differ,
-// shows an "Update" banner; pressing it clears caches and does a hard refresh.
+// ── VERSION BADGE + UPDATE NOW ──────────────────────────────────────────
+// Tap the version badge in the header → shows "Up to date" or "Update available"
+// with an "Update Now" button. Also auto-checks on open / every minute.
 (function () {
-  if (location.protocol === 'file:') return;           // only works when hosted
-  let shown = false;
-  function showUpdateBanner() {
-    if (shown) return; shown = true;
-    const b = document.createElement('div');
-    b.id = 'updateBanner';
-    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0A84FF;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:12px;align-items:center;justify-content:center;font:600 14px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.25)';
-    b.innerHTML = '<span>🔔 A new update is available. Please update.</span>' +
-      '<button id="updateNowBtn" style="background:#fff;color:#0A84FF;border:0;border-radius:8px;padding:7px 16px;font-weight:700;cursor:pointer">Update</button>';
-    document.body.appendChild(b);
-    document.getElementById('updateNowBtn').onclick = hardRefresh;
+  let latest = null;            // {id, name} found on the server
+  let state = 'checking';       // checking | uptodate | available | offline
+  const $ = id => document.getElementById(id);
+
+  function paintBadge() {
+    const b = $('verBadge'); if (!b) return;
+    b.innerHTML = APP_VERSION_NAME + (state === 'available' ? '<i class="ver-dot"></i>' : '');
+    b.classList.toggle('has-update', state === 'available');
   }
+  function paintPanel() {
+    const box = $('verStatus'); if (!box) return;
+    let html = '';
+    if (state === 'checking')  html = '<div class="ver-st ver-st-chk">⏳ Checking for updates…</div>';
+    if (state === 'uptodate')  html = '<div class="ver-st ver-st-ok">✅ You are on the latest version</div>';
+    if (state === 'offline')   html = '<div class="ver-st ver-st-chk">⚠️ Could not check right now (offline or opened as a local file)</div>';
+    if (state === 'available') html = '<div class="ver-st ver-st-new">🔔 New update available' + (latest && latest.name ? ': <b>' + latest.name + '</b>' : '') + '</div>';
+    box.innerHTML = html;
+    $('verCurrent').textContent = APP_VERSION_NAME;
+    $('verBuild').textContent = APP_VERSION;
+    $('verLatest').textContent = latest && latest.name ? latest.name : (state === 'uptodate' ? APP_VERSION_NAME : '—');
+    const up = $('verUpdateBtn');
+    up.style.display = state === 'available' ? 'block' : 'none';
+  }
+  function openPanel() { $('verOverlay').style.display = 'flex'; paintPanel(); checkForUpdate(true); }
+  function closePanel() { $('verOverlay').style.display = 'none'; }
+
   async function hardRefresh() {
-    const btn = document.getElementById('updateNowBtn');
+    const btn = $('verUpdateBtn');
     if (btn) { btn.textContent = 'Updating…'; btn.disabled = true; }
     try {
       if ('serviceWorker' in navigator) {
@@ -1922,19 +1937,87 @@ const APP_VERSION = '2026-12-10-2';   // ← bump this on every new release
     u.searchParams.set('_v', Date.now());               // bypass browser cache
     location.replace(u.toString());
   }
-  async function checkForUpdate() {
-    if (shown) return;
+
+  async function checkForUpdate(manual) {
+    if (location.protocol === 'file:') { state = 'offline'; paintBadge(); paintPanel(); return; }
+    if (manual) { state = 'checking'; paintPanel(); }
     try {
       const u = new URL(location.href);
       u.searchParams.set('_chk', Date.now());
       const r = await fetch(u.toString(), { cache: 'no-store' });
-      if (!r.ok) return;
-      const m = (await r.text()).match(/const APP_VERSION\s*=\s*'([^']+)'/);
-      if (m && m[1] !== APP_VERSION) showUpdateBanner();
-    } catch (e) {}
+      if (!r.ok) throw new Error('bad');
+      const t = await r.text();
+      const id = (t.match(/const APP_VERSION\s*=\s*'([^']+)'/) || [])[1];
+      const nm = (t.match(/const APP_VERSION_NAME\s*=\s*'([^']+)'/) || [])[1];
+      if (!id) throw new Error('nover');
+      latest = { id, name: nm || id };
+      state = id !== APP_VERSION ? 'available' : 'uptodate';
+    } catch (e) { state = 'offline'; }
+    paintBadge(); paintPanel();
+    if (state === 'available') showBanner();
   }
-  setTimeout(checkForUpdate, 2000);                      // on open
-  setInterval(checkForUpdate, 60000);                    // every 1 minute
+
+  let bannerShown = false;
+  function showBanner() {
+    if (bannerShown) return; bannerShown = true;
+    const b = document.createElement('div');
+    b.id = 'updateBanner';
+    b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#0A84FF;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;gap:10px;align-items:center;justify-content:center;font:600 13px/1.3 -apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.25)';
+    b.innerHTML = '<span>🔔 New version ' + (latest.name || '') + ' available</span>' +
+      '<button id="bannerUpdBtn" style="background:#fff;color:#0A84FF;border:0;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer;white-space:nowrap">Update Now</button>';
+    document.body.appendChild(b);
+    $('bannerUpdBtn').onclick = hardRefresh;
+  }
+
+  // build UI
+  const css = document.createElement('style');
+  css.textContent = `
+  .ver-badge{position:relative;background:var(--surface);border:1px solid var(--border);color:var(--text3);font:700 11px/1 var(--font);padding:5px 9px;border-radius:20px;cursor:pointer;flex-shrink:0;white-space:nowrap}
+  .ver-badge.has-update{border-color:#0A84FF;color:#0A84FF}
+  .ver-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff3b30;margin-left:5px;vertical-align:middle}
+  #verOverlay{display:none;position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.45);align-items:flex-end;justify-content:center;padding:0}
+  .ver-sheet{background:#fff;color:#1d1d1f;width:100%;max-width:420px;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));font-family:var(--font)}
+  @media(min-width:641px){#verOverlay{align-items:center}.ver-sheet{border-radius:20px}}
+  .ver-sheet h3{font-size:17px;margin-bottom:12px}
+  .ver-row{display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid #eee}
+  .ver-row span:first-child{color:#6e6e73}.ver-row b{font-weight:700}
+  .ver-st{margin:14px 0;padding:11px 12px;border-radius:12px;font-size:14px;font-weight:600}
+  .ver-st-ok{background:#e8f8ee;color:#1a8a3f}.ver-st-new{background:#e8f2ff;color:#0A64D8}.ver-st-chk{background:#f2f2f4;color:#555}
+  .ver-btn{width:100%;border:0;border-radius:12px;padding:13px;font:700 15px var(--font);cursor:pointer;margin-top:8px}
+  #verUpdateBtn{background:#0A84FF;color:#fff;display:none}
+  #verCheckBtn{background:#f2f2f4;color:#1d1d1f}
+  #verCloseBtn{background:none;color:#6e6e73;font-weight:600}`;
+  document.head.appendChild(css);
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const logo = document.querySelector('.header-row1 .logo');
+    const badge = document.createElement('button');
+    badge.id = 'verBadge'; badge.className = 'ver-badge'; badge.title = 'App version';
+    badge.onclick = openPanel;
+    if (logo) logo.insertAdjacentElement('afterend', badge); else document.body.appendChild(badge);
+
+    const ov = document.createElement('div');
+    ov.id = 'verOverlay';
+    ov.innerHTML = `<div class="ver-sheet">
+      <h3>App Version</h3>
+      <div class="ver-row"><span>Installed version</span><b id="verCurrent"></b></div>
+      <div class="ver-row"><span>Build</span><b id="verBuild"></b></div>
+      <div class="ver-row"><span>Latest version</span><b id="verLatest"></b></div>
+      <div id="verStatus"></div>
+      <button class="ver-btn" id="verUpdateBtn">⬆️ Update Now</button>
+      <button class="ver-btn" id="verCheckBtn">Check again</button>
+      <button class="ver-btn" id="verCloseBtn">Close</button>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if (e.target === ov) closePanel(); });
+    $('verUpdateBtn').onclick = hardRefresh;
+    $('verCheckBtn').onclick = () => checkForUpdate(true);
+    $('verCloseBtn').onclick = closePanel;
+    paintBadge();
+  });
+
+  setTimeout(checkForUpdate, 2000);
+  setInterval(checkForUpdate, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
   window.addEventListener('focus', checkForUpdate);
 })();
