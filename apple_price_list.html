@@ -1827,6 +1827,7 @@ let filterMin = '';
 let filterMax = '';
 let filterModel = '';
 let laptopFilterBrand = '';
+let laptopFilterStock = '';
 let laptopViewMode = (function(){ try { return localStorage.getItem('_laptopViewMode') || 'grid'; } catch(e){ return 'grid'; } })();
 let filterStock = '';
 let filterStockOnly = false;
@@ -2345,6 +2346,8 @@ function renderLaptopContent() {
   if (laptopFilterBrand) {
     items = items.filter(({item}) => (item.brand || '').trim() === laptopFilterBrand);
   }
+  if (laptopFilterStock === 'ready') items = items.filter(({item}) => (parseInt(item.stock) || 0) > 0);
+  else if (laptopFilterStock === 'out') items = items.filter(({item}) => (parseInt(item.stock) || 0) === 0);
   if (q) {
     items = items.filter(({item}) => {
       const haystack = [item.brand, item.model, item.spec, item.ram, item.storage, item.note,
@@ -2355,12 +2358,21 @@ function renderLaptopContent() {
   // Priority laptops float to the top; stable within each group
   items.sort((a, b) => (b.item.priority ? 1 : 0) - (a.item.priority ? 1 : 0));
 
-  const filterBar = brands.length ? `
-    <div class="laptop-filter-row">
+  const readyCount = laptopData.filter(i => (parseInt(i.stock) || 0) > 0).length;
+  const outCount = laptopData.length - readyCount;
+  const stockFilterBar = `
+    <div class="laptop-filter-row" style="margin-left:auto">
+      <span style="font-size:12px;color:var(--text3);font-weight:600">Stock:</span>
+      <button class="chip${laptopFilterStock === '' ? ' active' : ''}" onclick="setLaptopStockFilter('')">All</button>
+      <button class="chip${laptopFilterStock === 'ready' ? ' active' : ''}" onclick="setLaptopStockFilter('ready')">✅ Ready Stock (${readyCount})</button>
+      <button class="chip${laptopFilterStock === 'out' ? ' active' : ''}" onclick="setLaptopStockFilter('out')">⛔ 0 / Out (${outCount})</button>
+    </div>`;
+  const filterBar = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin-bottom:12px">` + (brands.length ? `
+    <div class="laptop-filter-row" style="margin-bottom:0">
       <span style="font-size:12px;color:var(--text3);font-weight:600">Brand:</span>
       <button class="chip${laptopFilterBrand === '' ? ' active' : ''}" onclick="setLaptopBrandFilter('')">All</button>
       ${brands.map(b => `<button class="chip${laptopFilterBrand === b ? ' active' : ''}" onclick="setLaptopBrandFilter('${b.replace(/'/g,"\\'")}')">${b}</button>`).join('')}
-    </div>` : '';
+    </div>` : '') + stockFilterBar + `</div>`;
 
   const viewToggle = `
     <div class="laptop-view-toggle">
@@ -2379,7 +2391,7 @@ function renderLaptopContent() {
       <div class="laptop-empty">
         <div class="laptop-empty-icon">🔍</div>
         <h3>No matches</h3>
-        <p>No laptops match your search or brand filter.</p>
+        <p>No laptops match your search or filters.</p>
       </div>`;
     focusLaptopSearch();
     return;
@@ -2483,6 +2495,11 @@ function setLaptopSearch(v) {
   _laptopSearchWasFocused = true;
   const headerSearchEl = document.getElementById('search');
   if (headerSearchEl) headerSearchEl.value = v;
+  renderLaptopContent();
+}
+
+function setLaptopStockFilter(v) {
+  laptopFilterStock = v;
   renderLaptopContent();
 }
 
