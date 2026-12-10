@@ -1600,6 +1600,16 @@
     .laptop-list-row .llr-actions button { min-height: 36px; min-width: 40px; }
   }
   @media (min-width: 1400px) { .main { max-width: 1320px; } }
+
+  /* ── MOBILE OVERFLOW FIX: stop wide chip rows from stretching the page ── */
+  html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+  .main, #laptopArea, .lp-toolbar, .lp-filters, .laptop-filter-row, .laptop-search-row, .laptop-grid, .laptop-card, .laptop-list { min-width: 0; max-width: 100%; }
+  .lp-filters > * { min-width: 0; max-width: 100%; }
+  @media (max-width: 640px) {
+    .lp-toolbar { flex-wrap: wrap; }
+    .lp-toolbar .laptop-search-row { flex: 1 1 0; min-width: 0; max-width: none; }
+    .toast { max-width: calc(100vw - 24px); }
+  }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@9.23.0/firebase-app-compat.min.js"></script>
